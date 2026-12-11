@@ -19,6 +19,11 @@ public final class Usuarios {
     public static final String DIEGO_SUB = "0f1c2a3b-0000-4000-8000-000000000007";
     public static final long DIEGO_ID = 7;
 
+    // Patricia: USER no Gratuito (id 8), sem dados no seed: os testes do painel montam os dados dela
+    public static final String PATRICIA = "patricia@email.com";
+    public static final String PATRICIA_SUB = "0f1c2a3b-0000-4000-8000-000000000008";
+    public static final long PATRICIA_ID = 8;
+
     private Usuarios() {
     }
 }

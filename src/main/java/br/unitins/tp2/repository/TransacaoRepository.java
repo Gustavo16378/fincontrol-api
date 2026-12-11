@@ -86,4 +86,31 @@ public class TransacaoRepository implements PanacheRepository<Transacao> {
     public long countByUsuarioEntre(Long idUsuario, LocalDate inicio, LocalDate fim) {
         return count("usuario.id = ?1 and data between ?2 and ?3", idUsuario, inicio, fim);
     }
+
+    // receitas e despesas de cada mes entre as datas: [ano, mes, tipo, soma]
+    public List<Object[]> totaisPorMesETipo(Long idUsuario, LocalDate inicio, LocalDate fim) {
+        return getEntityManager()
+                .createQuery("select extract(year from t.data), extract(month from t.data), t.tipo, sum(t.valor) "
+                        + "from Transacao t where t.usuario.id = :u and t.data between :inicio and :fim "
+                        + "group by extract(year from t.data), extract(month from t.data), t.tipo", Object[].class)
+                .setParameter("u", idUsuario).setParameter("inicio", inicio).setParameter("fim", fim)
+                .getResultList();
+    }
+
+    // soma de um tipo entre as datas (inclusive); zero se nao houver
+    public BigDecimal soma(Long idUsuario, TipoTransacao tipo, LocalDate inicio, LocalDate fim) {
+        BigDecimal soma = getEntityManager()
+                .createQuery("select sum(t.valor) from Transacao t where t.usuario.id = :u and t.tipo = :tipo "
+                        + "and t.data between :inicio and :fim", BigDecimal.class)
+                .setParameter("u", idUsuario).setParameter("tipo", tipo)
+                .setParameter("inicio", inicio).setParameter("fim", fim)
+                .getSingleResult();
+        return soma == null ? BigDecimal.ZERO : soma;
+    }
+
+    // as mais recentes entre as datas (painel do usuario)
+    public List<Transacao> findUltimasEntre(Long idUsuario, LocalDate inicio, LocalDate fim, int quantidade) {
+        return find("usuario.id = ?1 and data between ?2 and ?3 order by data desc, id desc", idUsuario, inicio, fim)
+                .page(0, quantidade).list();
+    }
 }
