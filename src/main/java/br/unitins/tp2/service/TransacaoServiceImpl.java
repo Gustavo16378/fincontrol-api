@@ -40,11 +40,16 @@ public class TransacaoServiceImpl implements TransacaoService {
     @Inject
     MetaService metaService;
 
+    @Inject
+    RecursosPlanoService recursosPlano;
+
     @Override
     @Transactional
     public Transacao create(TransacaoRequestDTO transacao) {
         Transacao novaTransacao = new Transacao();
         novaTransacao.setUsuario(usuarioLogadoService.atual());
+        // RN17: limite de transacoes por mes do plano
+        recursosPlano.validarNovaTransacao(novaTransacao.getUsuario(), transacao.data());
         aplicarDados(novaTransacao, transacao);
         BigDecimal gastoAntes = gastoDoMes(novaTransacao);
 

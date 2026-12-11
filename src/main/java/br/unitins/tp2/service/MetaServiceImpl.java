@@ -46,6 +46,9 @@ public class MetaServiceImpl implements MetaService {
     @Inject
     Event<EventoDominio> eventos;
 
+    @Inject
+    RecursosPlanoService recursosPlano;
+
     @Override
     public List<MetaResponseDTO> listar(String mes) {
         YearMonth referencia = Meses.ler(mes, "mes");
@@ -64,6 +67,8 @@ public class MetaServiceImpl implements MetaService {
         YearMonth mes = Meses.ler(dto.mes(), "mes");
         Categoria categoria = buscarCategoriaDeDespesaOuFalhar(dto.idCategoria(), usuario.getId());
         validarUnica(usuario.getId(), categoria.getId(), mes, null);
+        // RN17: limite de metas por mes do plano
+        recursosPlano.validarNovasMetas(usuario, Meses.inicio(mes), 1);
 
         Meta meta = new Meta();
         meta.setUsuario(usuario);
@@ -104,10 +109,14 @@ public class MetaServiceImpl implements MetaService {
         if (origem.equals(destino))
             throw ValidationException.of("para", "Escolha um mês de destino diferente do de origem.");
 
-        for (Meta meta : metaRepository.findByUsuarioAndMes(usuario.getId(), Meses.inicio(origem))) {
-            if (metaRepository.findByCategoriaAndMes(usuario.getId(), meta.getCategoria().getId(),
-                    Meses.inicio(destino)) != null)
-                continue;
+        List<Meta> aCopiar = metaRepository.findByUsuarioAndMes(usuario.getId(), Meses.inicio(origem)).stream()
+                .filter(m -> metaRepository.findByCategoriaAndMes(usuario.getId(), m.getCategoria().getId(),
+                        Meses.inicio(destino)) == null)
+                .toList();
+        // RN17: as copias tambem contam no limite de metas do mes de destino
+        recursosPlano.validarNovasMetas(usuario, Meses.inicio(destino), aCopiar.size());
+
+        for (Meta meta : aCopiar) {
             Meta copia = new Meta();
             copia.setUsuario(usuario);
             copia.setCategoria(meta.getCategoria());
