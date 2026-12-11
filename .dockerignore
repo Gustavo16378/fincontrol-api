@@ -1,5 +1,12 @@
+# Contexto do docker build: o Dockerfile da raiz compila o projeto (src, pom e wrapper);
+# o src/main/docker/Dockerfile.jvm usa o target/ ja compilado; deploy/keycloak usa keycloak/.
 *
 !target/*-runner
 !target/*-runner.jar
 !target/lib/*
 !target/quarkus-app/*
+!.mvn/
+!mvnw
+!pom.xml
+!src/
+!keycloak/
