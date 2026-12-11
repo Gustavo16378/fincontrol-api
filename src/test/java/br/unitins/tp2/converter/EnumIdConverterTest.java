@@ -99,6 +99,7 @@ class EnumIdConverterTest {
         CODIGOS.put(OrigemMudancaAssinatura.CADASTRO, 1);
         CODIGOS.put(OrigemMudancaAssinatura.ADMIN, 2);
         CODIGOS.put(OrigemMudancaAssinatura.COBRANCA, 3);
+        CODIGOS.put(OrigemMudancaAssinatura.USUARIO, 4);
         AcaoAuditoria[] acoes = { AcaoAuditoria.CRIACAO_USUARIO, AcaoAuditoria.EDICAO_USUARIO,
                 AcaoAuditoria.ATIVACAO_CONTA, AcaoAuditoria.DESATIVACAO_CONTA, AcaoAuditoria.TROCA_PLANO,
                 AcaoAuditoria.DESFAZER_TROCA, AcaoAuditoria.CANCELAMENTO_PLANO, AcaoAuditoria.OBSERVACAO_ASSINATURA,

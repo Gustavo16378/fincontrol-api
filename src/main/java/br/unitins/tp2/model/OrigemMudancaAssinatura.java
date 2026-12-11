@@ -8,7 +8,9 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 public enum OrigemMudancaAssinatura implements EnumComId {
     CADASTRO(1L, "Cadastro"),
     ADMIN(2L, "Administrador"),
-    COBRANCA(3L, "Cobrança");
+    COBRANCA(3L, "Cobrança"),
+    // o proprio usuario, na area do cliente (Minha assinatura)
+    USUARIO(4L, "Usuário");
 
     private final Long ID;
     private final String NOME;

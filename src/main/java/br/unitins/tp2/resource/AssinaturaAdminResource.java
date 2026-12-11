@@ -6,6 +6,7 @@ import br.unitins.tp2.dto.SimulacaoRecusaDTO;
 import br.unitins.tp2.dto.TrocaPlanoDTO;
 import br.unitins.tp2.dto.TrocaPlanoResponseDTO;
 import br.unitins.tp2.mapper.AssinaturaResponseMapper;
+import br.unitins.tp2.model.OrigemMudancaAssinatura;
 import br.unitins.tp2.service.AssinaturaService;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.inject.Inject;
@@ -45,21 +46,21 @@ public class AssinaturaAdminResource {
     @POST
     @Path("/troca")
     public TrocaPlanoResponseDTO trocarPlano(@PathParam("idUsuario") Long idUsuario, TrocaPlanoDTO troca) {
-        return service.trocarPlano(idUsuario, troca);
+        return service.trocarPlano(idUsuario, troca, OrigemMudancaAssinatura.ADMIN);
     }
 
     // desfaz a troca agendada para a proxima cobranca
     @DELETE
     @Path("/troca")
     public AssinaturaResponseDTO desfazerTroca(@PathParam("idUsuario") Long idUsuario) {
-        return AssinaturaResponseMapper.toResponse(service.desfazerTroca(idUsuario));
+        return AssinaturaResponseMapper.toResponse(service.desfazerTroca(idUsuario, OrigemMudancaAssinatura.ADMIN));
     }
 
     // cancelar o plano pago = voltar ao Gratuito na proxima cobranca (ou na hora, se ha cobranca recusada pendente)
     @POST
     @Path("/cancelamento")
     public TrocaPlanoResponseDTO cancelarPlanoPago(@PathParam("idUsuario") Long idUsuario) {
-        return service.cancelarPlanoPago(idUsuario);
+        return service.cancelarPlanoPago(idUsuario, OrigemMudancaAssinatura.ADMIN);
     }
 
     @PATCH

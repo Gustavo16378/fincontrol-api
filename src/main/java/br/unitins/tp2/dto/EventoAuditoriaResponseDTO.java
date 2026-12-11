@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import br.unitins.tp2.model.AcaoAuditoria;
+import br.unitins.tp2.model.Papel;
 import br.unitins.tp2.model.TipoAlvoAuditoria;
 
 public record EventoAuditoriaResponseDTO(
@@ -11,6 +12,8 @@ public record EventoAuditoriaResponseDTO(
     LocalDateTime dataHora,
     String adminNome,
     String adminEmail,
+    // quem fez: Administrador ou Usuário (o proprio cliente, na area dele)
+    Papel papelAutor,
     AcaoAuditoria acao,
     TipoAlvoAuditoria tipoAlvo,
     Long idAlvo,

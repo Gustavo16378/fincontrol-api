@@ -31,6 +31,10 @@ public class EventoAuditoria extends DefaultEntity {
     @Column(length = 120)
     private String adminEmail;
 
+    // papel de quem fez: ADMIN na area administrativa, USER nas acoes do proprio cliente (Minha assinatura).
+    // Nulo nos registros antigos (todos de admin) e no modo dev sem login.
+    private Papel papelAutor;
+
     @Column(nullable = false)
     private AcaoAuditoria acao;
 
@@ -69,6 +73,14 @@ public class EventoAuditoria extends DefaultEntity {
 
     public void setAdminNome(String adminNome) {
         this.adminNome = adminNome;
+    }
+
+    public Papel getPapelAutor() {
+        return papelAutor;
+    }
+
+    public void setPapelAutor(Papel papelAutor) {
+        this.papelAutor = papelAutor;
     }
 
     public String getAdminEmail() {

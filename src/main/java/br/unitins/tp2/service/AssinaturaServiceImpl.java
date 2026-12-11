@@ -141,14 +141,14 @@ public class AssinaturaServiceImpl implements AssinaturaService {
 
     @Override
     @Transactional
-    public TrocaPlanoResponseDTO trocarPlano(long idUsuario, TrocaPlanoDTO troca) {
+    public TrocaPlanoResponseDTO trocarPlano(long idUsuario, TrocaPlanoDTO troca, OrigemMudancaAssinatura origem) {
         Assinatura assinatura = buscarParaTrocaOuFalhar(idUsuario);
         Escolha escolha = resolverEscolha(assinatura, troca);
         LocalDate hoje = LocalDate.now();
         Calculo calculo = calcular(assinatura, escolha, hoje);
 
         Map<String, String> antes = RetratoAuditoria.de(assinatura);
-        aplicar(assinatura, escolha, calculo, hoje);
+        aplicar(assinatura, escolha, calculo, hoje, origem);
         auditar(calculo.efeito() == EfeitoTroca.DESFAZ_AGENDAMENTO ? AcaoAuditoria.DESFAZER_TROCA
                 : AcaoAuditoria.TROCA_PLANO, assinatura, antes);
         notificarTroca(assinatura, escolha.plano(), calculo);
@@ -158,21 +158,21 @@ public class AssinaturaServiceImpl implements AssinaturaService {
 
     @Override
     @Transactional
-    public TrocaPlanoResponseDTO cancelarPlanoPago(long idUsuario) {
+    public TrocaPlanoResponseDTO cancelarPlanoPago(long idUsuario, OrigemMudancaAssinatura origem) {
         Assinatura assinatura = buscarDeContaAtivaOuFalhar(idUsuario);
         Plano gratuito = buscarGratuitoOuFalhar();
 
         if (assinatura.getDataProximaCobranca() == null)
             throw ValidationException.of("idPlano", "O usuário já está no plano Gratuito.");
         if (assinatura.getStatus() == StatusAssinatura.PENDENTE)
-            return cancelarComRecusaPendente(assinatura, gratuito);
+            return cancelarComRecusaPendente(assinatura, gratuito, origem);
         if (assinatura.isTrocaAgendada() && assinatura.getProximoPlano().getId().equals(gratuito.getId()))
             throw ValidationException.of("idPlano", "A volta ao plano Gratuito já está agendada.");
 
         Escolha escolha = new Escolha(gratuito, Periodicidade.MENSAL, null, FormaPagamento.NENHUMA, ZERO);
         Calculo calculo = calcular(assinatura, escolha, LocalDate.now());
         Map<String, String> antes = RetratoAuditoria.de(assinatura);
-        aplicar(assinatura, escolha, calculo, LocalDate.now());
+        aplicar(assinatura, escolha, calculo, LocalDate.now(), origem);
         auditar(AcaoAuditoria.CANCELAMENTO_PLANO, assinatura, antes);
         notificarTroca(assinatura, gratuito, calculo);
 
@@ -181,11 +181,12 @@ public class AssinaturaServiceImpl implements AssinaturaService {
 
     // Com cobranca recusada pendente nao ha periodo pago a esperar: volta ao Gratuito na hora e a
     // cobranca recusada deixa de ser tentada.
-    private TrocaPlanoResponseDTO cancelarComRecusaPendente(Assinatura assinatura, Plano gratuito) {
+    private TrocaPlanoResponseDTO cancelarComRecusaPendente(Assinatura assinatura, Plano gratuito,
+            OrigemMudancaAssinatura origem) {
         LocalDate hoje = LocalDate.now();
         Map<String, String> antes = RetratoAuditoria.de(assinatura);
         MudancaAssinatura mudanca = mudancaDoVigente(assinatura, TipoMudancaAssinatura.CANCELAMENTO_APLICADO,
-                OrigemMudancaAssinatura.ADMIN, hoje);
+                origem, hoje);
         mudanca.definirNovo(gratuito, Periodicidade.MENSAL, ZERO);
         mudanca.setDetalhe("Cancelado com pagamento recusado pendente: volta ao Gratuito na hora, sem nova tentativa.");
         mudancaRepository.persist(mudanca);
@@ -199,13 +200,13 @@ public class AssinaturaServiceImpl implements AssinaturaService {
 
     @Override
     @Transactional
-    public Assinatura desfazerTroca(long idUsuario) {
+    public Assinatura desfazerTroca(long idUsuario, OrigemMudancaAssinatura origem) {
         Assinatura assinatura = buscarDoUsuario(idUsuario);
         if (!assinatura.isTrocaAgendada())
             throw ValidationException.of("idPlano", "Não há troca de plano agendada.");
 
         Map<String, String> antes = RetratoAuditoria.de(assinatura);
-        mudancaRepository.persist(registroDoDesfazer(assinatura, LocalDate.now()));
+        mudancaRepository.persist(registroDoDesfazer(assinatura, LocalDate.now(), origem));
         assinatura.limparTrocaAgendada();
         auditar(AcaoAuditoria.DESFAZER_TROCA, assinatura, antes);
         eventos.fire(Eventos.trocaDesfeita(assinatura.getUsuario().getId(), assinatura.getPlano().getNome()));
@@ -321,8 +322,9 @@ public class AssinaturaServiceImpl implements AssinaturaService {
         return valor.divide(BigDecimal.valueOf(dias), 6, RoundingMode.HALF_UP);
     }
 
-    private void aplicar(Assinatura assinatura, Escolha nova, Calculo calculo, LocalDate hoje) {
-        mudancaRepository.persist(registroDaTroca(assinatura, nova, calculo, hoje));
+    private void aplicar(Assinatura assinatura, Escolha nova, Calculo calculo, LocalDate hoje,
+            OrigemMudancaAssinatura origem) {
+        mudancaRepository.persist(registroDaTroca(assinatura, nova, calculo, hoje, origem));
 
         switch (calculo.efeito()) {
             case DESFAZ_AGENDAMENTO -> assinatura.limparTrocaAgendada();
@@ -352,9 +354,10 @@ public class AssinaturaServiceImpl implements AssinaturaService {
     }
 
     // montado antes de aplicar a troca, enquanto a assinatura ainda tem o plano de antes
-    private MudancaAssinatura registroDaTroca(Assinatura atual, Escolha nova, Calculo calculo, LocalDate hoje) {
+    private MudancaAssinatura registroDaTroca(Assinatura atual, Escolha nova, Calculo calculo, LocalDate hoje,
+            OrigemMudancaAssinatura origem) {
         if (calculo.efeito() == EfeitoTroca.DESFAZ_AGENDAMENTO)
-            return registroDoDesfazer(atual, hoje);
+            return registroDoDesfazer(atual, hoje, origem);
 
         TipoMudancaAssinatura tipo;
         if (calculo.efeito() == EfeitoTroca.IMEDIATO) {
@@ -366,7 +369,7 @@ public class AssinaturaServiceImpl implements AssinaturaService {
                     : TipoMudancaAssinatura.DOWNGRADE_AGENDADO;
         }
 
-        MudancaAssinatura mudanca = mudancaDoVigente(atual, tipo, OrigemMudancaAssinatura.ADMIN, hoje);
+        MudancaAssinatura mudanca = mudancaDoVigente(atual, tipo, origem, hoje);
         mudanca.definirNovo(nova.plano(), nova.periodicidade(), nova.valor());
         if (calculo.efeito() == EfeitoTroca.AGENDADO)
             mudanca.setDetalhe("Vale a partir de " + calculo.dataProximaCobranca().format(DATA_BR) + ".");
@@ -374,9 +377,8 @@ public class AssinaturaServiceImpl implements AssinaturaService {
     }
 
     // anterior = o que estava agendado; novo = o plano vigente, que continua
-    private MudancaAssinatura registroDoDesfazer(Assinatura atual, LocalDate hoje) {
-        MudancaAssinatura mudanca = novaMudanca(atual, TipoMudancaAssinatura.AGENDAMENTO_DESFEITO,
-                OrigemMudancaAssinatura.ADMIN, hoje);
+    private MudancaAssinatura registroDoDesfazer(Assinatura atual, LocalDate hoje, OrigemMudancaAssinatura origem) {
+        MudancaAssinatura mudanca = novaMudanca(atual, TipoMudancaAssinatura.AGENDAMENTO_DESFEITO, origem, hoje);
         mudanca.definirAnterior(atual.getProximoPlano(), atual.getProximaPeriodicidade(),
                 atual.getProximoPlano().calcularValor(atual.getProximaPeriodicidade(), atual.getProximoCupom()));
         mudanca.definirNovo(atual.getPlano(), atual.getPeriodicidade(), atual.getValor());

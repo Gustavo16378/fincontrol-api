@@ -13,6 +13,7 @@ import br.unitins.tp2.exception.ResourceNotFoundException;
 import br.unitins.tp2.exception.ValidationException;
 import br.unitins.tp2.model.AcaoAuditoria;
 import br.unitins.tp2.model.EventoAuditoria;
+import br.unitins.tp2.model.Papel;
 import br.unitins.tp2.model.TipoAlvoAuditoria;
 import br.unitins.tp2.model.Usuario;
 import br.unitins.tp2.repository.EventoAuditoriaRepository;
@@ -83,6 +84,9 @@ public class AuditoriaServiceImpl implements AuditoriaService {
         evento.setAdminKeycloakId(admin.keycloakId());
         evento.setAdminNome(admin.nome());
         evento.setAdminEmail(admin.email());
+        // o autor pode ser o proprio cliente (troca de plano em Minha assinatura)
+        if (!identity.isAnonymous())
+            evento.setPapelAutor(identity.hasRole("ADMIN") ? Papel.ADMIN : Papel.USER);
     }
 
     @Override
