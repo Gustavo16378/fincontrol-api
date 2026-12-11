@@ -21,7 +21,8 @@ class ControleDeAcessoTest {
     @ValueSource(strings = { "/auth/me", "/transacoes", "/categorias", "/contatos", "/planos/catalogo", "/planos",
             "/cupons", "/categorias-padrao", "/parametros-fiscais", "/faixas-irpf", "/admin/usuarios",
             "/admin/dashboard", "/admin/auditoria", "/admin/ceps", "/admin/cobrancas/resumo", "/admin/pagamentos",
-            "/admin/usuarios/2/assinatura" })
+            "/admin/usuarios/2/assinatura", "/notificacoes", "/meu-painel", "/meu-plano/recursos", "/metas",
+            "/recorrencias", "/minha-assinatura", "/minha-assinatura/pagamentos" })
     void semTokenRecebe401(String caminho) {
         given().when().get(caminho).then().statusCode(401).body("title", equalTo("Não autenticado"));
     }
@@ -37,7 +38,8 @@ class ControleDeAcessoTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "/transacoes", "/categorias", "/contatos" })
+    @ValueSource(strings = { "/transacoes", "/categorias", "/contatos", "/notificacoes", "/meu-painel",
+            "/meu-plano/recursos", "/metas", "/recorrencias", "/minha-assinatura", "/minha-assinatura/pagamentos" })
     @TestSecurity(user = Usuarios.ADMIN, roles = "ADMIN")
     @OidcSecurity(claims = @Claim(key = "sub", value = Usuarios.ADMIN_SUB))
     void adminNosDadosPessoaisRecebe403(String caminho) {

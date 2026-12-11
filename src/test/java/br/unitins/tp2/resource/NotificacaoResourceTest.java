@@ -77,11 +77,12 @@ class NotificacaoResourceTest {
         Mensageria.entregarPublicados(connector);
         Mensageria.aguardar(() -> contarDoUsuario(Usuarios.JOAO_ID) > antes);
 
-        given().when().get("/notificacoes").then().statusCode(200)
-                .body("items[0].tipo.id", equalTo(2))
-                .body("items[0].tipo.nome", equalTo("Transação lançada"))
-                .body("items[0].lida", equalTo(false))
-                .body("items[0].link", equalTo("/transacoes"));
+        String nova = "items.find { it.mensagem.startsWith('Despesa de R$ 12,34') }";
+        given().queryParam("pageSize", 100).when().get("/notificacoes").then().statusCode(200)
+                .body(nova + ".tipo.id", equalTo(2))
+                .body(nova + ".tipo.nome", equalTo("Transação lançada"))
+                .body(nova + ".lida", equalTo(false))
+                .body(nova + ".link", equalTo("/transacoes"));
         // TRANSACAO_CRIADA nao manda e-mail
         assertTrue(mailbox.getMailsSentTo(Usuarios.JOAO).isEmpty());
     }
