@@ -272,3 +272,22 @@ metas, recorrências, IRPF, limites do plano, cupom do cliente e textos dos even
 área do cliente (inclusive RN12 e os bloqueios por plano) com um **PostgreSQL descartável do Dev Services**
 (Testcontainers), o S3 simulado (`@InjectMock ArmazenamentoService`), os canais de mensageria em memória e o
 mailer simulado: **o Docker precisa estar rodando** para o `./mvnw test` (o RabbitMQ e o Mailpit não).
+
+## Deploy em nuvem (custo zero)
+
+| Peça | Onde | Como |
+|---|---|---|
+| API (Quarkus) | Render, plano Free | `Dockerfile` da raiz (compila com a imagem oficial do Maven e roda no JRE 25, heap limitado para 512 MB) |
+| Keycloak | Render, plano Free | `deploy/keycloak/Dockerfile`: importa `keycloak/fincontrol-realm.json` e o tema na primeira subida |
+| PostgreSQL | Neon | dois bancos no mesmo projeto: um da API e um do Keycloak, cada um com o seu usuário |
+| Imagens dos planos (S3) | Supabase Storage | API compatível com S3 (`S3_ENDPOINT=https://<projeto>.storage.supabase.co/storage/v1/s3`) |
+| RabbitMQ | CloudAMQP, plano Little Lemur | AMQPS na porta 5671 (`RABBITMQ_SSL=true` e `RABBITMQ_VIRTUAL_HOST`) |
+| Front | Cloudflare Pages | veja o README do front: o `/api` do Pages repassa para a API, então front e API ficam no mesmo site e o cookie `SameSite=Strict` funciona |
+
+- O realm lê do ambiente `KEYCLOAK_CLIENT_SECRET`, `FRONTEND_URL`, `KC_SSL_REQUIRED`, `KC_SMTP_HOST` e `KC_SMTP_PORT`
+  (com os valores de desenvolvimento como padrão, então o `docker compose` continua igual).
+- Primeira subida da API com `DB_GENERATION=drop-and-create` e `DB_LOAD_SCRIPT=referencia.sql,import.sql` para criar o
+  banco com os dados de demonstração; depois troque para `none` e `no-file`, senão cada reinício apaga o banco.
+- Sem servidor de e-mail na nuvem: `QUARKUS_MAILER_MOCK=true` (as notificações continuam aparecendo no sino).
+- O plano Free do Render dorme depois de 15 minutos sem acesso e leva cerca de 1 minuto para acordar: abra o sistema
+  um pouco antes de usar.
