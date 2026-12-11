@@ -456,6 +456,8 @@ insert into ParametroFiscal (chave, valor, vigenciaInicio, vigenciaFim) values('
 insert into ParametroFiscal (chave, valor, vigenciaInicio, vigenciaFim) values('DAS_MEI_PERCENTUAL_INSS', 5.00, '2018-01-01', null);
 insert into ParametroFiscal (chave, valor, vigenciaInicio, vigenciaFim) values('DAS_MEI_ICMS_COMERCIO', 1.00, '2018-01-01', null);
 insert into ParametroFiscal (chave, valor, vigenciaInicio, vigenciaFim) values('DAS_MEI_ISS_SERVICO', 5.00, '2018-01-01', null);
+-- deducao mensal por dependente no IRPF (simulador da area do cliente, RN10)
+insert into ParametroFiscal (chave, valor, vigenciaInicio, vigenciaFim) values('DEDUCAO_DEPENDENTE_IRPF', 189.59, '2015-04-01', null);
 
 -- faixas da tabela progressiva mensal do IRPF (confira a tabela oficial da Receita)
 insert into FaixaIrpf (limiteInferior, limiteSuperior, aliquota, parcelaDeduzir, vigenciaInicio) values(0.00, 2259.20, 0.00, 0.00, '2024-02-01');
