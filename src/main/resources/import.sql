@@ -1,7 +1,11 @@
 -- Dados de desenvolvimento (recriados a cada subida do back pelo drop-and-create do Hibernate).
--- Ordem respeita as FKs: (referencia.sql) -> usuario -> plano/cupom -> categoria/transacao/contato -> assinatura -> pagamento -> mudanca.
--- Datas pensadas para a demonstracao de 30/10/2026: nenhuma cobranca vence antes de 01/11/2026, fora a do
--- Marcos (recusada em 29 e 30/10, com a simulacao de recusa ligada: a proxima tentativa e a 3a).
+-- Ordem respeita as FKs: (referencia.sql) -> usuario -> plano/cupom -> categoria -> recorrencia -> transacao ->
+-- contato -> meta/notificacao -> assinatura -> pagamento -> mudanca.
+-- Datas pensadas para a demonstracao de 12/12/2026: os dados do cliente (Joao) vao de jul a 11/12/2026.
+-- As assinaturas e cobrancas continuam como na demonstracao da area administrativa (30/10/2026): as
+-- cobrancas de novembro ficam vencidas e so sao processadas pelo agendador das 03:00 ou pelo disparo
+-- manual do admin ("cobrar ate"), nunca na subida do back. A do Marcos foi recusada em 29 e 30/10 (simulacao
+-- de recusa ligada: a proxima tentativa e a 3a).
 
 -- Estados, municipios (lista oficial do IBGE) e faixas de CEP por UF ficam em referencia.sql,
 -- carregado antes deste arquivo. Aqui os municipios sao referenciados pelo codigo IBGE.
@@ -49,21 +53,140 @@ insert into cupom_plano (cupom_id, plano_id) values(2, 2);
 insert into cupom_plano (cupom_id, plano_id) values(4, 2);
 
 -- =========================================================================
--- dados operacionais do Joao (usuario_id = 2): categorias, transacoes, contatos.
--- Os demais usuarios nao tem registros aqui.
+-- dados operacionais (RN12: cada usuario so ve os proprios). Joao (usuario_id = 2) tem seis meses de
+-- uso (jul a dez/2026, dezembro so ate o dia 11) para o painel, as metas e as recorrencias; Diego
+-- (usuario_id = 7, plano Gratuito) tem uma categoria e poucas transacoes, para mostrar os bloqueios
+-- do plano (RN17). Os demais usuarios nao tem registros aqui.
+-- categorias: 1-8 do Joao (1 Salario e 4 Servicos sao de receita), 9 do Diego.
 -- =========================================================================
 insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Salário', 1, '#4F46E5', true);
-insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Alimentação', 2, '#EF4444', true);
-insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Transporte', 2, '#F59E0B', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Alimentação', 2, '#F59E0B', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Transporte', 2, '#EF4444', true);
 insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Serviços', 1, '#10B981', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Moradia', 2, '#8B5CF6', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Internet e telefone', 2, '#0EA5E9', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Lazer', 2, '#EC4899', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(2, 'Saúde', 2, '#14B8A6', true);
+insert into categoria (usuario_id, nome, tipo, cor, ativa) values(7, 'Alimentação', 2, '#F59E0B', true);
 
-insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id) values(2, 'Salário mensal', 5000.00, '2026-09-05', 1, 1, 1);
-insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id) values(2, 'Almoço', 45.90, '2026-09-08', 2, 1, 2);
-insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id) values(2, 'Combustível', 200.00, '2026-09-09', 2, 2, 3);
-insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id) values(2, 'Consultoria', 1500.00, '2026-09-10', 1, 2, 4);
+-- recorrencias do Joao (ids 1-4). ultimaGeracao = data da ultima transacao gerada: a geracao
+-- comeca no mes seguinte a ela. Em 12/12/2026 a Academia (dia 12) fica pendente para o botao
+-- "Gerar lancamentos pendentes" (ou para o agendador das 03:30); a Internet vence em 15/12.
+insert into Recorrencia (usuario_id, descricao, valor, tipo, escopo, categoria_id, diaDoMes, dataInicio, dataFim, ativa, ultimaGeracao, dataCadastro) values(2, 'Salário mensal', 5000.00, 1, 1, 1, 5, '2026-07-01', null, true, '2026-12-05', '2026-07-01 09:00:00');
+insert into Recorrencia (usuario_id, descricao, valor, tipo, escopo, categoria_id, diaDoMes, dataInicio, dataFim, ativa, ultimaGeracao, dataCadastro) values(2, 'Aluguel do apartamento', 1500.00, 2, 1, 5, 10, '2026-07-01', null, true, '2026-12-10', '2026-07-01 09:00:00');
+insert into Recorrencia (usuario_id, descricao, valor, tipo, escopo, categoria_id, diaDoMes, dataInicio, dataFim, ativa, ultimaGeracao, dataCadastro) values(2, 'Internet fibra', 119.90, 2, 1, 6, 15, '2026-07-01', null, true, '2026-11-15', '2026-07-01 09:00:00');
+insert into Recorrencia (usuario_id, descricao, valor, tipo, escopo, categoria_id, diaDoMes, dataInicio, dataFim, ativa, ultimaGeracao, dataCadastro) values(2, 'Academia', 99.90, 2, 1, 8, 12, '2026-07-01', null, true, '2026-11-12', '2026-07-01 09:00:00');
+
+-- transacoes: as geradas pelas recorrencias tem recorrencia_id. tipo 1 receita, 2 despesa;
+-- escopo 1 pessoal, 2 empresa. Totais do Joao (receitas / despesas): jul 6.200,00 / 3.054,70,
+-- ago 6.500,00 / 3.066,10, set 6.500,00 / 2.915,70, out 6.800,00 / 3.226,80, nov 6.500,00 / 3.285,20,
+-- dez (ate 11/12) 6.500,00 / 2.825,40.
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 452.30, '2026-07-03', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Combustível', 210.00, '2026-07-04', 2, 2, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Salário mensal', 5000.00, '2026-07-05', 1, 1, 1, 1);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Aluguel do apartamento', 1500.00, '2026-07-10', 2, 1, 5, 2);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Restaurante', 98.00, '2026-07-11', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Academia', 99.90, '2026-07-12', 2, 1, 8, 4);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Cinema', 64.00, '2026-07-13', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Internet fibra', 119.90, '2026-07-15', 2, 1, 6, 3);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consultoria Papelaria Central', 1200.00, '2026-07-18', 1, 2, 4, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 310.20, '2026-07-19', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Uber', 38.90, '2026-07-22', 2, 1, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Padaria', 41.50, '2026-07-26', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Bar com amigos', 120.00, '2026-07-27', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 398.60, '2026-08-02', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Salário mensal', 5000.00, '2026-08-05', 1, 1, 1, 1);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Combustível', 190.00, '2026-08-05', 2, 2, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Restaurante', 135.00, '2026-08-09', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Aluguel do apartamento', 1500.00, '2026-08-10', 2, 1, 5, 2);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Academia', 99.90, '2026-08-12', 2, 1, 8, 4);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consultoria Papelaria Central', 1500.00, '2026-08-14', 1, 2, 4, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Internet fibra', 119.90, '2026-08-15', 2, 1, 6, 3);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Show', 180.00, '2026-08-16', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 287.40, '2026-08-17', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Estacionamento', 25.00, '2026-08-20', 2, 1, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Farmácia', 58.30, '2026-08-21', 2, 1, 8, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Delivery', 72.00, '2026-08-24', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 420.10, '2026-09-01', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Salário mensal', 5000.00, '2026-09-05', 1, 1, 1, 1);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Almoço', 45.90, '2026-09-08', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Combustível', 200.00, '2026-09-09', 2, 2, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Aluguel do apartamento', 1500.00, '2026-09-10', 2, 1, 5, 2);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consultoria', 1500.00, '2026-09-10', 1, 2, 4, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Academia', 99.90, '2026-09-12', 2, 1, 8, 4);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Internet fibra', 119.90, '2026-09-15', 2, 1, 6, 3);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 301.80, '2026-09-15', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Streaming', 39.90, '2026-09-20', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Restaurante', 110.00, '2026-09-22', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Uber', 42.00, '2026-09-25', 2, 1, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Padaria', 36.20, '2026-09-29', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 438.90, '2026-10-04', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Salário mensal', 5000.00, '2026-10-05', 1, 1, 1, 1);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Combustível', 215.00, '2026-10-06', 2, 2, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Aluguel do apartamento', 1500.00, '2026-10-10', 2, 1, 5, 2);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Restaurante', 142.00, '2026-10-11', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Academia', 99.90, '2026-10-12', 2, 1, 8, 4);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Internet fibra', 119.90, '2026-10-15', 2, 1, 6, 3);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consultoria Papelaria Central', 1800.00, '2026-10-16', 1, 2, 4, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Teatro', 90.00, '2026-10-17', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 276.30, '2026-10-18', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Streaming', 39.90, '2026-10-20', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Uber', 36.40, '2026-10-23', 2, 1, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Delivery', 88.50, '2026-10-25', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Exames de rotina', 180.00, '2026-10-28', 2, 1, 8, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 410.30, '2026-11-02', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Combustível', 200.00, '2026-11-04', 2, 2, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Salário mensal', 5000.00, '2026-11-05', 1, 1, 1, 1);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Restaurante', 120.00, '2026-11-09', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Aluguel do apartamento', 1500.00, '2026-11-10', 2, 1, 5, 2);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consultoria Papelaria Central', 1500.00, '2026-11-10', 1, 2, 4, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Academia', 99.90, '2026-11-12', 2, 1, 8, 4);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consulta médica', 250.00, '2026-11-12', 2, 1, 8, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Bar com amigos', 110.00, '2026-11-14', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Internet fibra', 119.90, '2026-11-15', 2, 1, 6, 3);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 265.70, '2026-11-16', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Uber', 45.50, '2026-11-18', 2, 1, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Streaming', 39.90, '2026-11-21', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Padaria', 38.00, '2026-11-23', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Delivery', 86.00, '2026-11-28', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Supermercado', 380.40, '2026-12-01', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Combustível', 180.00, '2026-12-02', 2, 2, 3, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Padaria', 42.10, '2026-12-03', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Farmácia', 64.90, '2026-12-04', 2, 1, 8, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Salário mensal', 5000.00, '2026-12-05', 1, 1, 1, 1);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Restaurante', 156.00, '2026-12-06', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Cinema', 90.00, '2026-12-07', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Consultoria Papelaria Central', 1500.00, '2026-12-08', 1, 2, 4, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Feira', 92.00, '2026-12-09', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Aluguel do apartamento', 1500.00, '2026-12-10', 2, 1, 5, 2);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Delivery', 150.00, '2026-12-11', 2, 1, 2, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(2, 'Show', 170.00, '2026-12-11', 2, 1, 7, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(7, 'Mercado', 70.00, '2026-11-20', 2, 1, 9, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(7, 'Mercado', 85.40, '2026-12-02', 2, 1, 9, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(7, 'Lanche', 22.00, '2026-12-06', 2, 1, 9, null);
+insert into transacao (usuario_id, descricao, valor, data, tipo, escopo, categoria_id, recorrencia_id) values(7, 'Mercado', 64.30, '2026-12-09', 2, 1, 9, null);
 
 insert into contato (usuario_id, nome, tipo, documento, email, telefone, cep, logradouro, numero, complemento, bairro, id_municipio) values(2, 'Maria Souza', 1, '52998224725', 'maria@email.com', '63999990000', '77001002', 'Praça Girassóis', 's/n', null, 'Plano Diretor Norte', (select id from municipio where codigo_ibge = '1721000'));
 insert into contato (usuario_id, nome, tipo, documento, email, telefone, cep, logradouro, numero, complemento, bairro, id_municipio) values(2, 'Papelaria Central LTDA', 2, '11222333000181', 'contato@papelaria.com', '6332150000', '77001002', 'Praça Girassóis', '100', 'Sala 2', 'Plano Diretor Norte', (select id from municipio where codigo_ibge = '1721000'));
+
+-- metas de gastos do Joao (RN02, mesReferencia = dia 1 do mes). Dezembro: Alimentacao em alerta
+-- (820,50 de 1.000,00 = 82,05%), Transporte e Saude dentro do limite, Lazer estourada (260,00 de 200,00).
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 2, '2026-11-01', 1000.00, '2026-11-01 08:00:00');
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 3, '2026-11-01', 400.00, '2026-11-01 08:00:00');
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 7, '2026-11-01', 200.00, '2026-11-01 08:00:00');
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 2, '2026-12-01', 1000.00, '2026-12-01 08:00:00');
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 3, '2026-12-01', 400.00, '2026-12-01 08:00:00');
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 7, '2026-12-01', 200.00, '2026-12-01 08:00:00');
+insert into Meta (usuario_id, categoria_id, mesReferencia, valorLimite, dataCadastro) values(2, 8, '2026-12-01', 300.00, '2026-12-01 08:00:00');
+
+-- notificacoes do Joao (geradas pelo consumidor da fila fincontrol.notificacoes). tipo: 2 transacao,
+-- 3 meta em alerta, 4 meta estourada, 9 recorrencia gerada. Tres nao lidas para o sino.
+insert into Notificacao (usuario_id, tipo, titulo, mensagem, link, lida, dataLeitura, dataCadastro) values(2, 3, 'Meta de Alimentação em alerta', 'Você já usou 92% da meta de Alimentação (R$ 920,00 de R$ 1.000,00).', '/metas', true, '2026-11-28 21:10:00', '2026-11-28 20:15:00');
+insert into Notificacao (usuario_id, tipo, titulo, mensagem, link, lida, dataLeitura, dataCadastro) values(2, 9, 'Lançamentos recorrentes gerados', '1 lançamento recorrente foi gerado nas suas transações.', '/transacoes', true, '2026-12-05 08:40:00', '2026-12-05 03:30:00');
+insert into Notificacao (usuario_id, tipo, titulo, mensagem, link, lida, dataLeitura, dataCadastro) values(2, 2, 'Transação lançada', 'Receita de R$ 1.500,00 lançada em Serviços.', '/transacoes', true, '2026-12-08 10:05:00', '2026-12-08 10:00:00');
+insert into Notificacao (usuario_id, tipo, titulo, mensagem, link, lida, dataLeitura, dataCadastro) values(2, 9, 'Lançamentos recorrentes gerados', '1 lançamento recorrente foi gerado nas suas transações.', '/transacoes', false, null, '2026-12-10 03:30:00');
+insert into Notificacao (usuario_id, tipo, titulo, mensagem, link, lida, dataLeitura, dataCadastro) values(2, 3, 'Meta de Alimentação em alerta', 'Você já usou 82,05% da meta de Alimentação (R$ 820,50 de R$ 1.000,00).', '/metas', false, null, '2026-12-11 12:10:00');
+insert into Notificacao (usuario_id, tipo, titulo, mensagem, link, lida, dataLeitura, dataCadastro) values(2, 4, 'Meta de Lazer estourada', 'Os gastos em Lazer chegaram a R$ 260,00 e passaram do limite de R$ 200,00 deste mês.', '/metas', false, null, '2026-12-11 19:40:00');
 
 -- =========================================================================
 -- assinaturas: uma por usuario (RN16); o historico do que foi cobrado fica em pagamento.
