@@ -29,6 +29,11 @@ public class PagamentoRepository implements PanacheRepository<Pagamento> {
         return list("assinatura.usuario.id = ?1 order by dataPagamento desc, id desc", idUsuario);
     }
 
+    // historico paginado do usuario (Minha assinatura), mais recentes primeiro
+    public PanacheQuery<Pagamento> findPaginaDoUsuario(Long idUsuario) {
+        return find("assinatura.usuario.id = ?1 order by dataPagamento desc, id desc", idUsuario);
+    }
+
     // filtros opcionais: data do pagamento [de, ate], plano, forma, status e busca (parte do nome OU do
     // e-mail do usuario); mais recentes primeiro
     public PanacheQuery<Pagamento> findByFiltros(LocalDate de, LocalDate ate, Long idPlano, FormaPagamento forma,

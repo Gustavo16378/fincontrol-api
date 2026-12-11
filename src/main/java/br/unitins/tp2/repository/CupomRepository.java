@@ -16,6 +16,11 @@ public class CupomRepository implements PanacheRepository<Cupom> {
         return find("lower(codigo) like lower(?1) order by validade desc, codigo", "%" + codigo + "%");
     }
 
+    // codigo exato, sem diferenciar maiusculas (cupom digitado pelo cliente)
+    public Cupom findByCodigoExato(String codigo) {
+        return find("lower(codigo) = lower(?1)", codigo.trim()).firstResult();
+    }
+
     // usado no create/update: procura o codigo em OUTRO cupom que nao seja o que esta sendo editado
     public Cupom findByCodigoExceptId(String codigo, Long id) {
         if (id == null)

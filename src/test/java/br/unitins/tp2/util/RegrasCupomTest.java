@@ -66,6 +66,41 @@ class RegrasCupomTest {
         assertEquals(new BigDecimal("5.97"), cheio.subtract(cobrado));
     }
 
+    // ===== cupom digitado pelo cliente (Minha assinatura) =====
+
+    private static final LocalDate HOJE = LocalDate.of(2026, 12, 12);
+
+    @Test
+    void clienteRecebeSoQueOCupomNaoVale() {
+        Cupom inativo = cupom("LANCAMENTO", null);
+        inativo.setAtivo(false);
+        Cupom vencido = cupom("BLACKFRIDAY", null);
+        vencido.setValidade(LocalDate.of(2026, 11, 30));
+        Cupom esgotado = cupom("PARCEIRO", 1);
+
+        assertEquals(RegrasCupom.CUPOM_INVALIDO, RegrasCupom.motivoParaCliente(null, essencial, HOJE, false, () -> 0));
+        assertEquals(RegrasCupom.CUPOM_INVALIDO, RegrasCupom.motivoParaCliente(inativo, essencial, HOJE, false, () -> 0));
+        assertEquals(RegrasCupom.CUPOM_INVALIDO, RegrasCupom.motivoParaCliente(vencido, essencial, HOJE, false, () -> 0));
+        assertEquals(RegrasCupom.CUPOM_INVALIDO, RegrasCupom.motivoParaCliente(esgotado, essencial, HOJE, false, () -> 1));
+        // quem ja aderiu continua podendo usar
+        assertNull(RegrasCupom.motivoParaCliente(esgotado, essencial, HOJE, true, () -> 1));
+        // o ultimo dia da validade ainda vale
+        vencido.setValidade(HOJE);
+        assertNull(RegrasCupom.motivoParaCliente(vencido, essencial, HOJE, false, () -> 0));
+    }
+
+    @Test
+    void clienteEscolheuPlanoQueOCupomNaoCobre() {
+        Cupom cupom = cupom("PARCEIRO", null);
+        cupom.getPlanos().add(empreendedor);
+
+        assertEquals(RegrasCupom.CUPOM_DE_OUTRO_PLANO,
+                RegrasCupom.motivoParaCliente(cupom, essencial, HOJE, false, () -> 0));
+        assertNull(RegrasCupom.motivoParaCliente(cupom, empreendedor, HOJE, false, () -> 0));
+        // sem plano escolhido nao confere a restricao
+        assertNull(RegrasCupom.motivoParaCliente(cupom, null, HOJE, false, () -> 0));
+    }
+
     private static Plano plano(String nome, String mensal, String anual) {
         Plano plano = new Plano();
         plano.setNome(nome);
