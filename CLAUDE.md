@@ -16,7 +16,7 @@ Documentação para humanos (não repetir aqui, consultar quando precisar):
 
 ```bash
 cp .env.example .env               # obrigatório: sem .env o Quarkus e o docker compose não sobem
-docker compose up -d               # Keycloak :8180, Mailpit :8025, PostgreSQL :5432 e SeaweedFS (S3 :8333, arquivos :8888)
+docker compose up -d               # Keycloak :8180, Mailpit :8025 (SMTP :1025), PostgreSQL :5432, SeaweedFS (S3 :8333, arquivos :8888) e RabbitMQ :5672 (painel :15672)
 ./mvnw quarkus:dev                 # API :8080, Swagger em /q/swagger-ui
 ./mvnw test                        # unitários + @QuarkusTest (exige o Docker: PostgreSQL do Dev Services)
 ./mvnw test -Dtest=RegrasCupomTest # uma classe de teste
@@ -50,6 +50,7 @@ Pacote `br.unitins.tp2`, em camadas:
 | `util` | Regras puras (`RegrasCupom`, `RegrasCobranca`, `RegrasCep`...), testáveis sem Quarkus |
 | `security` | `ContaAtivaAugmentor`: recusa token de conta desativada ou de sessão encerrada. `CookieSessao`: cookie do refresh token |
 | `client` | REST clients: Keycloak (token e Admin API) e ViaCEP |
+| `mensageria` | Eventos de domínio no RabbitMQ: `EventoDominio` (JSON), `Eventos` (textos de cada tipo), `PublicadorEventos` (canal `eventos-out`, depois do commit) e `NotificacaoConsumer` (canal `notificacoes-in`: grava a `Notificacao` e manda o e-mail) |
 | `service/ArmazenamentoService` | Object Storage S3 (`S3Client` do `quarkus-amazon-s3`): enviar, baixar e apagar objetos. `VerificacaoBucket` cria o bucket na subida |
 
 O front fala só com o back, que faz login, renovação e logout no Keycloak (`AuthResource`, `KeycloakTokenService`);
@@ -71,8 +72,8 @@ o back nunca assina token nem guarda senha. `UsuarioLogadoService.atual()` resol
   da **interface do service** (não no resource). Regra de negócio violada: lance
   `ValidationException(mensagem, List.of(new Problem.FieldError("campo", mensagem)))`. O nome do `field` deve ser
   o do DTO, porque o front usa esse nome para mostrar o erro no campo do formulário.
-- **Não encontrado:** `ResourceNotFoundException`. Pela **RN12**, transações, categorias e contatos pertencem a um
-  usuário: filtre sempre pelo usuário logado, e o id de outro usuário responde 404, sem revelar que existe.
+- **Não encontrado:** `ResourceNotFoundException`. Pela **RN12**, transações, categorias, contatos, metas,
+  recorrências e notificações pertencem a um usuário: filtre sempre pelo usuário logado, e o id de outro usuário responde 404, sem revelar que existe.
 - **Enums:** implementam `EnumComId`, com um `Long` explícito e estável. Esse id é o que vai para o banco e o que a
   API recebe nos campos `idXxx`. Não reordene nem reaproveite ids; ao criar um enum, crie também o converter.
   O front espelha esses ids.
@@ -95,13 +96,31 @@ o back nunca assina token nem guarda senha. `UsuarioLogadoService.atual()` resol
   - A chave do bucket nunca sai da API: o DTO expõe só a `versao` (uuid da chave).
   - S3 fora do ar vira `ServicoExternoException` (503); objeto inexistente, `ResourceNotFoundException` (404).
 - **Ids na rota:** use `{id: \\d+}` quando houver rotas literais irmãs (ex.: `planos/catalogo` e `planos/{id}`).
+- **POST/DELETE sem corpo** numa classe com `@Consumes(JSON)` (ex.: `/recorrencias/geracao`, `/metas/copia`,
+  `/minha-assinatura/cancelamento`): anote o método com `@Consumes(MediaType.WILDCARD)`, senão o front que não manda
+  `Content-Type` recebe 415.
+- **Eventos de domínio (mensageria):** o service injeta `Event<EventoDominio>` e chama
+  `eventos.fire(Eventos.xxx(...))` dentro da transação; o `PublicadorEventos` só publica no RabbitMQ depois do
+  commit (`AFTER_SUCCESS`) e nunca derruba a operação. Tipo novo = constante nova em `TipoNotificacao` (id estável,
+  `enviaEmail`), método em `Eventos` e o código no `EnumIdConverterTest`. A routing key é o nome em minúsculas com
+  ponto (`META_ALERTA` → `meta.alerta`). Nos testes, `InMemoryConnector` + `testes/Mensageria` (o que foi
+  publicado e a entrega na fila) e `MockMailbox`.
+- **Limites do plano (RN17):** use o `RecursosPlanoService` (plano vigente = assinatura ATIVA ou PENDENTE).
+  Limite por mês estourado = `RegrasPlano.erroDeLimite` (400 no campo `plano`); módulo fora do plano =
+  `RecursoNaoLiberadoException` (403 com o motivo no `detail`).
+- **Área do cliente:** rotas do USER sem id de usuário na URL (`/meu-painel`, `/metas`, `/recorrencias`,
+  `/minha-assinatura`, `/notificacoes`, `/irpf`), sempre pelo `UsuarioLogadoService`. A assinatura vista pelo
+  cliente usa `MinhaAssinaturaResponseMapper` (sem `observacao` e `simularRecusa`); a troca reusa o
+  `AssinaturaService` com `OrigemMudancaAssinatura.USUARIO`.
 - **Testes:**
   - Regra de negócio pura: extraia para `util/RegrasXxx` e teste com JUnit 5, sem Quarkus.
   - Integração: `@QuarkusTest` com o PostgreSQL do Dev Services (perfil `%test` do `application.properties`; o
-    seed é carregado). O usuário logado vem de `@TestSecurity` + `@OidcSecurity(claims = @Claim(key = "sub",
+    seed é carregado). Os canais de mensageria são em memória e o mailer é simulado (não precisa de RabbitMQ nem
+    de Mailpit). O usuário logado vem de `@TestSecurity` + `@OidcSecurity(claims = @Claim(key = "sub",
     ...))` com os ids de `testes/Usuarios`. O S3 é simulado com `@InjectMock ArmazenamentoService`.
-  - O banco de teste é compartilhado entre as classes: crie os próprios planos em vez de alterar os do seed (e,
-    se alterar, restaure no `finally`).
+  - O banco de teste é compartilhado entre as classes: crie os próprios planos, categorias e dados em vez de
+    alterar os do seed (e, se alterar, restaure no `finally`). Para dados financeiros use meses longe do seed
+    (ex.: 2030+) ou um usuário sem dados no seed (Bruno, Patricia).
 
 ## Dados de demonstração
 
@@ -110,6 +129,10 @@ o back nunca assina token nem guarda senha. `UsuarioLogadoService.atual()` resol
 - `dataCadastro` explícita: o `@PrePersist` não roda em SQL puro, e o painel conta os cadastros por ela.
 - Usuário novo no seed precisa existir também em `keycloak/fincontrol-realm.json`, com o mesmo `keycloakId`.
 - Municípios são referenciados pelo código IBGE; estados, municípios e faixas de CEP ficam em `referencia.sql`.
+- Data da demonstração da área do cliente: **12/12/2026** (João com dados de jul a 11/12/2026; Diego no Gratuito
+  para os bloqueios). `Recorrencia.ultimaGeracao` é a data da última transação gerada, e as geradas levam
+  `recorrencia_id`. `Notificacao` e `Meta` precisam de `dataCadastro` explícita (a lista de notificações ordena
+  por ela).
 
 ## Git
 
