@@ -3,6 +3,7 @@
 # Na primeira subida importa keycloak/fincontrol-realm.json (realm, roles, clients e usuarios de teste).
 # O Mailpit recebe os e-mails do Keycloak ("Esqueci minha senha"): http://localhost:8025
 # O SeaweedFS guarda as imagens dos planos (API S3 em 127.0.0.1:8333, arquivos em http://127.0.0.1:8888)
+# O RabbitMQ leva os eventos do FinControl (notificacoes e e-mails): painel em http://localhost:15672
 services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.4
@@ -18,12 +19,29 @@ services:
       # tema de login com o visual do FinControl (start-dev nao guarda cache: editar e recarregar)
       - ./keycloak/themes/fincontrol:/opt/keycloak/themes/fincontrol:ro
 
-  # servidor de e-mail falso: recebe o "Esqueci minha senha" do Keycloak (caixa em http://localhost:8025)
+  # servidor de e-mail falso: recebe o "Esqueci minha senha" do Keycloak e os e-mails das notificacoes
+  # enviados pela API (SMTP na porta 1025; caixa em http://localhost:8025)
   mailpit:
     image: axllent/mailpit:v1.21.8
     container_name: fincontrol-mailpit
     ports:
       - "8025:8025"
+      - "1025:1025"
+
+  # mensageria: eventos de dominio (exchange fincontrol.eventos) e a fila das notificacoes.
+  # Painel de administracao em http://localhost:15672 (usuario e senha do .env). O usuario so e
+  # criado na PRIMEIRA subida (fica no volume rabbitmq-data).
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: fincontrol-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-fincontrol}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-fincontrol-dev-secret}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
 
   postgres:
     image: postgres:17
@@ -57,3 +75,4 @@ services:
 volumes:
   pgdata:
   seaweedfs-data:
+  rabbitmq-data:
