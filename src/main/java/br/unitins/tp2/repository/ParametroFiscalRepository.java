@@ -21,6 +21,12 @@ public class ParametroFiscalRepository implements PanacheRepository<ParametroFis
         return find("chave = ?1 and vigenciaInicio = ?2 and id <> ?3", chave, vigenciaInicio, id).firstResult();
     }
 
+    // valor da chave que vale na data (o de inicio mais recente entre os vigentes); null se nao houver
+    public ParametroFiscal findVigente(String chave, LocalDate data) {
+        return find("chave = ?1 and vigenciaInicio <= ?2 and (vigenciaFim is null or vigenciaFim >= ?2) "
+                + "order by vigenciaInicio desc", chave, data).firstResult();
+    }
+
     @Override
     public PanacheQuery<ParametroFiscal> findAll() {
         return find("order by chave, vigenciaInicio desc");

@@ -25,6 +25,15 @@ public class FaixaIrpfRepository implements PanacheRepository<FaixaIrpf> {
                 .getResultList();
     }
 
+    // inicio da tabela que vale na data: a de inicio mais recente ate a data; null se nao houver
+    public LocalDate findVigenciaEm(LocalDate data) {
+        return getEntityManager()
+                .createQuery("select max(f.vigenciaInicio) from FaixaIrpf f where f.vigenciaInicio <= :data",
+                        LocalDate.class)
+                .setParameter("data", data)
+                .getSingleResult();
+    }
+
     // usado no create/update: procura outra faixa da mesma tabela comecando no mesmo valor
     public FaixaIrpf findByVigenciaAndLimiteInferiorExceptId(LocalDate vigenciaInicio, BigDecimal limiteInferior,
             Long id) {
