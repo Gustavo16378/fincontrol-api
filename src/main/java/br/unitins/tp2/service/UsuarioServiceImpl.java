@@ -31,6 +31,8 @@ import br.unitins.tp2.model.CategoriaPadrao;
 import br.unitins.tp2.model.CepLocal;
 import br.unitins.tp2.model.Endereco;
 import br.unitins.tp2.model.EventoAuditoria;
+import br.unitins.tp2.mensageria.EventoDominio;
+import br.unitins.tp2.mensageria.Eventos;
 import br.unitins.tp2.model.MudancaAssinatura;
 import br.unitins.tp2.model.Pagamento;
 import br.unitins.tp2.model.Papel;
@@ -59,12 +61,16 @@ import br.unitins.tp2.util.RetratoAuditoria;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 @ApplicationScoped
 public class UsuarioServiceImpl implements UsuarioService {
 
     private static final DateTimeFormatter DATA_HORA_BR = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+
+    @Inject
+    Event<EventoDominio> eventos;
 
     @Inject
     MudancaAssinaturaRepository mudancaRepository;
@@ -159,6 +165,8 @@ public class UsuarioServiceImpl implements UsuarioService {
                 if (papel == Papel.USER) {
                     copiarCategoriasPadrao(usuario);
                     assinaturaService.criarGratuita(usuario);
+                    // publicado no RabbitMQ so depois do commit (PublicadorEventos)
+                    eventos.fire(Eventos.boasVindas(usuario.getId(), usuario.getNome()));
                 }
 
                 // so a criacao pelo admin e auditada (o cadastro publico nao tem admin)

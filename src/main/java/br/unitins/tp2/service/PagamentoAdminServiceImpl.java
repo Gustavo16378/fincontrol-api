@@ -8,6 +8,8 @@ import br.unitins.tp2.dto.EstornoPagamentoDTO;
 import br.unitins.tp2.dto.PagamentoResponseDTO;
 import br.unitins.tp2.exception.ResourceNotFoundException;
 import br.unitins.tp2.exception.ValidationException;
+import br.unitins.tp2.mensageria.EventoDominio;
+import br.unitins.tp2.mensageria.Eventos;
 import br.unitins.tp2.model.AcaoAuditoria;
 import br.unitins.tp2.model.Pagamento;
 import br.unitins.tp2.model.StatusPagamento;
@@ -16,6 +18,7 @@ import br.unitins.tp2.repository.PagamentoRepository;
 import br.unitins.tp2.util.RegrasCobranca;
 import br.unitins.tp2.util.RetratoAuditoria;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
@@ -27,6 +30,9 @@ public class PagamentoAdminServiceImpl implements PagamentoAdminService {
 
     @Inject
     AuditoriaService auditoria;
+
+    @Inject
+    Event<EventoDominio> eventos;
 
     @Override
     public List<Pagamento> buscar(Filtro filtro, int page, int pageSize) {
@@ -76,6 +82,8 @@ public class PagamentoAdminServiceImpl implements PagamentoAdminService {
         pagamento.setEstornadoPor(admin.nome() + (admin.email() == null ? "" : " (" + admin.email() + ")"));
         auditoria.registrar(AcaoAuditoria.ESTORNO_PAGAMENTO, TipoAlvoAuditoria.PAGAMENTO, pagamento.getId(),
                 RetratoAuditoria.descricao(pagamento), antes, RetratoAuditoria.de(pagamento));
+        eventos.fire(Eventos.pagamentoEstornado(pagamento.getAssinatura().getUsuario().getId(),
+                pagamento.getPlano().getNome(), pagamento.getValor(), pagamento.getMotivoEstorno()));
         return pagamento;
     }
 

@@ -5,6 +5,8 @@ import java.util.List;
 import br.unitins.tp2.dto.TransacaoRequestDTO;
 import br.unitins.tp2.exception.ResourceNotFoundException;
 import br.unitins.tp2.exception.ValidationException;
+import br.unitins.tp2.mensageria.EventoDominio;
+import br.unitins.tp2.mensageria.Eventos;
 import br.unitins.tp2.model.Categoria;
 import br.unitins.tp2.model.EscopoTransacao;
 import br.unitins.tp2.model.TipoTransacao;
@@ -12,6 +14,7 @@ import br.unitins.tp2.model.Transacao;
 import br.unitins.tp2.repository.CategoriaRepository;
 import br.unitins.tp2.repository.TransacaoRepository;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
@@ -27,6 +30,9 @@ public class TransacaoServiceImpl implements TransacaoService {
     @Inject
     UsuarioLogadoService usuarioLogadoService;
 
+    @Inject
+    Event<EventoDominio> eventos;
+
     @Override
     @Transactional
     public Transacao create(TransacaoRequestDTO transacao) {
@@ -35,6 +41,9 @@ public class TransacaoServiceImpl implements TransacaoService {
         aplicarDados(novaTransacao, transacao);
 
         transacaoRepository.persist(novaTransacao);
+        // publicado no RabbitMQ so depois do commit (PublicadorEventos)
+        eventos.fire(Eventos.transacaoCriada(novaTransacao.getUsuario().getId(), novaTransacao.getTipo(),
+                novaTransacao.getValor(), novaTransacao.getCategoria().getNome()));
 
         return novaTransacao;
     }

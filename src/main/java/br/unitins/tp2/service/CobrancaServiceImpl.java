@@ -16,6 +16,8 @@ import br.unitins.tp2.dto.ExecucaoCobrancaResponseDTO;
 import br.unitins.tp2.exception.ResourceNotFoundException;
 import br.unitins.tp2.exception.ValidationException;
 import br.unitins.tp2.mapper.ExecucaoCobrancaResponseMapper;
+import br.unitins.tp2.mensageria.EventoDominio;
+import br.unitins.tp2.mensageria.Eventos;
 import br.unitins.tp2.model.Assinatura;
 import br.unitins.tp2.model.ExecucaoCobranca;
 import br.unitins.tp2.model.MudancaAssinatura;
@@ -38,6 +40,7 @@ import br.unitins.tp2.util.RetratoAuditoria;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 // Cobranca das assinaturas (RN16). Para cada assinatura com a proxima cobranca vencida:
@@ -71,6 +74,10 @@ public class CobrancaServiceImpl implements CobrancaService {
 
     @Inject
     ExecucaoCobrancaRepository execucaoRepository;
+
+    // eventos de pagamento e de assinatura: publicados no RabbitMQ depois do commit de cada assinatura
+    @Inject
+    Event<EventoDominio> eventos;
 
     // o que a cobranca fez numa assinatura
     private record Resultado(int pagamentos, BigDecimal valor, int trocas, int gratuitos, int recusados) {
@@ -166,6 +173,9 @@ public class CobrancaServiceImpl implements CobrancaService {
                 troca = AssinaturaServiceImpl.mudancaDoVigente(assinatura, tipo, OrigemMudancaAssinatura.COBRANCA, dia);
                 aplicarTrocaAgendada(assinatura);
                 trocas++;
+                eventos.fire(assinatura.getPlano().isGratuito()
+                        ? Eventos.voltaAoGratuito(idUsuario(assinatura), "O cancelamento agendado passou a valer.")
+                        : Eventos.trocaAplicada(idUsuario(assinatura), assinatura.getPlano().getNome()));
             }
 
             // o preco e recalculado na cobranca: um reajuste do plano vale a partir do proximo ciclo
@@ -198,6 +208,7 @@ public class CobrancaServiceImpl implements CobrancaService {
             // contado do vencimento
             LocalDate dataPagamento = assinatura.getTentativasRecusadas() > 0 ? data : dia;
             pagamentoRepository.persist(AssinaturaServiceImpl.novoPagamento(assinatura, dataPagamento));
+            eventos.fire(Eventos.pagamentoAprovado(idUsuario(assinatura), assinatura.getPlano().getNome(), valor));
             pagamentos++;
             total = total.add(valor);
             assinatura.setDataInicioPeriodo(dia);
@@ -221,6 +232,8 @@ public class CobrancaServiceImpl implements CobrancaService {
         registro.definirNovo(assinatura.getPlano(), assinatura.getPeriodicidade(), assinatura.getValor());
         registro.setDetalhe(RegrasCobranca.detalheRecusa(tentativa, assinatura.getValor()));
         mudancaRepository.persist(registro);
+        eventos.fire(Eventos.pagamentoRecusado(idUsuario(assinatura), assinatura.getPlano().getNome(),
+                assinatura.getValor(), tentativa, RegrasCobranca.MAX_TENTATIVAS));
 
         if (!RegrasCobranca.esgotouTentativas(tentativa)) {
             assinatura.setStatus(StatusAssinatura.PENDENTE);
@@ -234,7 +247,13 @@ public class CobrancaServiceImpl implements CobrancaService {
         volta.definirNovo(gratuito, Periodicidade.MENSAL, BigDecimal.ZERO);
         mudancaRepository.persist(volta);
         AssinaturaServiceImpl.aplicarGratuito(assinatura, gratuito, data);
+        eventos.fire(Eventos.voltaAoGratuito(idUsuario(assinatura),
+                "Os pagamentos foram recusados " + RegrasCobranca.MAX_TENTATIVAS + " vezes seguidas."));
         return true;
+    }
+
+    private static Long idUsuario(Assinatura assinatura) {
+        return assinatura.getUsuario().getId();
     }
 
     // pagamento em dia: sai do PENDENTE e zera as recusas

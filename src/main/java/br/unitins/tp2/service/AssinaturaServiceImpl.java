@@ -15,6 +15,8 @@ import br.unitins.tp2.dto.TrocaPlanoResponseDTO;
 import br.unitins.tp2.exception.ResourceNotFoundException;
 import br.unitins.tp2.exception.ValidationException;
 import br.unitins.tp2.mapper.AssinaturaResponseMapper;
+import br.unitins.tp2.mensageria.EventoDominio;
+import br.unitins.tp2.mensageria.Eventos;
 import br.unitins.tp2.model.AcaoAuditoria;
 import br.unitins.tp2.model.Assinatura;
 import br.unitins.tp2.model.Cupom;
@@ -39,6 +41,7 @@ import br.unitins.tp2.repository.UsuarioRepository;
 import br.unitins.tp2.util.RegrasCupom;
 import br.unitins.tp2.util.RetratoAuditoria;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
@@ -76,6 +79,10 @@ public class AssinaturaServiceImpl implements AssinaturaService {
 
     @Inject
     AuditoriaService auditoria;
+
+    // eventos de dominio: publicados no RabbitMQ so depois do commit (PublicadorEventos)
+    @Inject
+    Event<EventoDominio> eventos;
 
     // plano, periodicidade, cupom e forma ja validados, com o valor de cada cobranca
     private record Escolha(Plano plano, Periodicidade periodicidade, Cupom cupom, FormaPagamento forma,
@@ -144,6 +151,7 @@ public class AssinaturaServiceImpl implements AssinaturaService {
         aplicar(assinatura, escolha, calculo, hoje);
         auditar(calculo.efeito() == EfeitoTroca.DESFAZ_AGENDAMENTO ? AcaoAuditoria.DESFAZER_TROCA
                 : AcaoAuditoria.TROCA_PLANO, assinatura, antes);
+        notificarTroca(assinatura, escolha.plano(), calculo);
 
         return toResponse(calculo, assinatura);
     }
@@ -166,6 +174,7 @@ public class AssinaturaServiceImpl implements AssinaturaService {
         Map<String, String> antes = RetratoAuditoria.de(assinatura);
         aplicar(assinatura, escolha, calculo, LocalDate.now());
         auditar(AcaoAuditoria.CANCELAMENTO_PLANO, assinatura, antes);
+        notificarTroca(assinatura, gratuito, calculo);
 
         return toResponse(calculo, assinatura);
     }
@@ -182,6 +191,8 @@ public class AssinaturaServiceImpl implements AssinaturaService {
         mudancaRepository.persist(mudanca);
         aplicarGratuito(assinatura, gratuito, hoje);
         auditar(AcaoAuditoria.CANCELAMENTO_PLANO, assinatura, antes);
+        eventos.fire(Eventos.voltaAoGratuito(assinatura.getUsuario().getId(),
+                "O plano pago foi cancelado com um pagamento recusado pendente."));
 
         return toResponse(new Calculo(EfeitoTroca.IMEDIATO, ZERO, 0, ZERO, null, ZERO), assinatura);
     }
@@ -197,6 +208,7 @@ public class AssinaturaServiceImpl implements AssinaturaService {
         mudancaRepository.persist(registroDoDesfazer(assinatura, LocalDate.now()));
         assinatura.limparTrocaAgendada();
         auditar(AcaoAuditoria.DESFAZER_TROCA, assinatura, antes);
+        eventos.fire(Eventos.trocaDesfeita(assinatura.getUsuario().getId(), assinatura.getPlano().getNome()));
         return assinatura;
     }
 
@@ -228,6 +240,21 @@ public class AssinaturaServiceImpl implements AssinaturaService {
         assinatura.setSimularRecusa(simulacao.ligada());
         auditar(AcaoAuditoria.SIMULACAO_RECUSA, assinatura, antes);
         return assinatura;
+    }
+
+    // ASSINATURA_ALTERADA conforme o efeito e, se cobrou agora, PAGAMENTO_APROVADO
+    private void notificarTroca(Assinatura assinatura, Plano novo, Calculo calculo) {
+        Long idUsuario = assinatura.getUsuario().getId();
+        switch (calculo.efeito()) {
+            case IMEDIATO -> {
+                eventos.fire(Eventos.planoTrocado(idUsuario, novo.getNome(), calculo.dataProximaCobranca()));
+                if (calculo.valorCobradoAgora().signum() > 0)
+                    eventos.fire(Eventos.pagamentoAprovado(idUsuario, novo.getNome(), calculo.valorCobradoAgora()));
+            }
+            case AGENDADO -> eventos.fire(Eventos.trocaAgendada(idUsuario, novo.getNome(),
+                    calculo.dataProximaCobranca(), novo.isGratuito()));
+            case DESFAZ_AGENDAMENTO -> eventos.fire(Eventos.trocaDesfeita(idUsuario, assinatura.getPlano().getNome()));
+        }
     }
 
     // ===== calculo da troca (RN16) =====
