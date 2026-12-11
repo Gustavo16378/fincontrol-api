@@ -34,6 +34,7 @@ import br.unitins.tp2.model.StatusPagamento;
 import br.unitins.tp2.model.TipoAlvoAuditoria;
 import br.unitins.tp2.model.TipoContato;
 import br.unitins.tp2.model.TipoMudancaAssinatura;
+import br.unitins.tp2.model.TipoNotificacao;
 import br.unitins.tp2.model.TipoTransacao;
 
 // Os enums vao para o banco pelo codigo explicito (getId), nunca pelo nome nem pelo ordinal.
@@ -49,7 +50,7 @@ class EnumIdConverterTest {
             new OrigemMudancaAssinaturaConverter(), new AcaoAuditoriaConverter(), new TipoAlvoAuditoriaConverter(),
             new OrigemCepConverter(), new SituacaoCepConverter(), new FonteConsultaCepConverter(),
             new ResultadoConsultaCepConverter(), new OrigemExecucaoCobrancaConverter(),
-            new StatusExecucaoCobrancaConverter());
+            new StatusExecucaoCobrancaConverter(), new TipoNotificacaoConverter());
 
     // codigo esperado de cada constante: o contrato com o banco (import.sql) e com a API (idXxx)
     private static final Map<Enum<?>, Integer> CODIGOS = new LinkedHashMap<>();
@@ -136,6 +137,15 @@ class EnumIdConverterTest {
         CODIGOS.put(ResultadoConsultaCep.ENCONTRADO, 1);
         CODIGOS.put(ResultadoConsultaCep.NAO_ENCONTRADO, 2);
         CODIGOS.put(ResultadoConsultaCep.FALHA, 3);
+        CODIGOS.put(TipoNotificacao.BOAS_VINDAS, 1);
+        CODIGOS.put(TipoNotificacao.TRANSACAO_CRIADA, 2);
+        CODIGOS.put(TipoNotificacao.META_ALERTA, 3);
+        CODIGOS.put(TipoNotificacao.META_ESTOURADA, 4);
+        CODIGOS.put(TipoNotificacao.PAGAMENTO_APROVADO, 5);
+        CODIGOS.put(TipoNotificacao.PAGAMENTO_RECUSADO, 6);
+        CODIGOS.put(TipoNotificacao.PAGAMENTO_ESTORNADO, 7);
+        CODIGOS.put(TipoNotificacao.ASSINATURA_ALTERADA, 8);
+        CODIGOS.put(TipoNotificacao.RECORRENCIA_GERADA, 9);
     }
 
     // enum so de teste com codigos fora da ordem das constantes
