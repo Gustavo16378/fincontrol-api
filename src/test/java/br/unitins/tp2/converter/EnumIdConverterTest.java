@@ -25,6 +25,7 @@ import br.unitins.tp2.model.OrigemExecucaoCobranca;
 import br.unitins.tp2.model.StatusExecucaoCobranca;
 import br.unitins.tp2.model.ResultadoConsultaCep;
 import br.unitins.tp2.model.SituacaoCep;
+import br.unitins.tp2.model.SituacaoMeta;
 import br.unitins.tp2.model.OrigemMudancaAssinatura;
 import br.unitins.tp2.model.Papel;
 import br.unitins.tp2.model.PerfilFiscal;
@@ -50,7 +51,8 @@ class EnumIdConverterTest {
             new OrigemMudancaAssinaturaConverter(), new AcaoAuditoriaConverter(), new TipoAlvoAuditoriaConverter(),
             new OrigemCepConverter(), new SituacaoCepConverter(), new FonteConsultaCepConverter(),
             new ResultadoConsultaCepConverter(), new OrigemExecucaoCobrancaConverter(),
-            new StatusExecucaoCobrancaConverter(), new TipoNotificacaoConverter());
+            new StatusExecucaoCobrancaConverter(), new TipoNotificacaoConverter(),
+            new SituacaoMetaConverter());
 
     // codigo esperado de cada constante: o contrato com o banco (import.sql) e com a API (idXxx)
     private static final Map<Enum<?>, Integer> CODIGOS = new LinkedHashMap<>();
@@ -146,6 +148,9 @@ class EnumIdConverterTest {
         CODIGOS.put(TipoNotificacao.PAGAMENTO_ESTORNADO, 7);
         CODIGOS.put(TipoNotificacao.ASSINATURA_ALTERADA, 8);
         CODIGOS.put(TipoNotificacao.RECORRENCIA_GERADA, 9);
+        CODIGOS.put(SituacaoMeta.DENTRO, 1);
+        CODIGOS.put(SituacaoMeta.ALERTA, 2);
+        CODIGOS.put(SituacaoMeta.ESTOURADA, 3);
     }
 
     // enum so de teste com codigos fora da ordem das constantes

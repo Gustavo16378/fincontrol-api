@@ -8,12 +8,16 @@ import br.unitins.tp2.exception.ValidationException;
 import br.unitins.tp2.model.Categoria;
 import br.unitins.tp2.model.TipoTransacao;
 import br.unitins.tp2.repository.CategoriaRepository;
+import br.unitins.tp2.repository.MetaRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 @ApplicationScoped
 public class CategoriaServiceImpl implements CategoriaService {
+
+    @Inject
+    MetaRepository metaRepository;
 
     @Inject
     CategoriaRepository categoriaRepository;
@@ -44,6 +48,8 @@ public class CategoriaServiceImpl implements CategoriaService {
     @Transactional
     public void delete(long id) {
         Categoria categoria = buscarCategoriaOuFalhar(id);
+        // as metas da categoria saem junto (meta sem categoria nao faz sentido)
+        metaRepository.deleteByCategoria(categoria.getId());
         categoriaRepository.delete(categoria);
     }
 

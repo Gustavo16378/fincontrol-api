@@ -1,5 +1,8 @@
 package br.unitins.tp2.service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.List;
 
 import br.unitins.tp2.dto.TransacaoRequestDTO;
@@ -13,6 +16,7 @@ import br.unitins.tp2.model.TipoTransacao;
 import br.unitins.tp2.model.Transacao;
 import br.unitins.tp2.repository.CategoriaRepository;
 import br.unitins.tp2.repository.TransacaoRepository;
+import br.unitins.tp2.util.Meses;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
@@ -33,14 +37,19 @@ public class TransacaoServiceImpl implements TransacaoService {
     @Inject
     Event<EventoDominio> eventos;
 
+    @Inject
+    MetaService metaService;
+
     @Override
     @Transactional
     public Transacao create(TransacaoRequestDTO transacao) {
         Transacao novaTransacao = new Transacao();
         novaTransacao.setUsuario(usuarioLogadoService.atual());
         aplicarDados(novaTransacao, transacao);
+        BigDecimal gastoAntes = gastoDoMes(novaTransacao);
 
         transacaoRepository.persist(novaTransacao);
+        verificarMeta(novaTransacao, gastoAntes);
         // publicado no RabbitMQ so depois do commit (PublicadorEventos)
         eventos.fire(Eventos.transacaoCriada(novaTransacao.getUsuario().getId(), novaTransacao.getTipo(),
                 novaTransacao.getValor(), novaTransacao.getCategoria().getNome()));
@@ -52,7 +61,14 @@ public class TransacaoServiceImpl implements TransacaoService {
     @Transactional
     public void update(long id, TransacaoRequestDTO transacao) {
         Transacao edicaoTransacao = buscarTransacaoOuFalhar(id);
+        // gasto da categoria/mes de destino antes da alteracao (a consulta ainda ve os dados antigos)
+        Long idCategoriaNova = transacao.idCategoria();
+        LocalDate dataNova = transacao.data();
+        BigDecimal gastoAntes = idCategoriaNova == null || dataNova == null ? null
+                : somaDoMes(edicaoTransacao.getUsuario().getId(), idCategoriaNova, dataNova);
         aplicarDados(edicaoTransacao, transacao);
+        if (gastoAntes != null)
+            verificarMeta(edicaoTransacao, gastoAntes);
     }
 
     @Override
@@ -111,6 +127,26 @@ public class TransacaoServiceImpl implements TransacaoService {
         return transacaoRepository
                 .findByDescricaoAndCategoriaAndUsuario(descricao, idCategoria, usuarioLogadoService.idAtual())
                 .count();
+    }
+
+    // RN02: despesa que faz a meta da categoria passar de 80% ou 100% gera META_ALERTA/META_ESTOURADA
+    private void verificarMeta(Transacao transacao, BigDecimal gastoAntes) {
+        if (transacao.getTipo() != TipoTransacao.DESPESA)
+            return;
+        BigDecimal gastoDepois = somaDoMes(transacao.getUsuario().getId(), transacao.getCategoria().getId(),
+                transacao.getData());
+        metaService.verificarAlerta(transacao.getUsuario(), transacao.getCategoria(), transacao.getData(),
+                gastoAntes, gastoDepois);
+    }
+
+    private BigDecimal gastoDoMes(Transacao transacao) {
+        return somaDoMes(transacao.getUsuario().getId(), transacao.getCategoria().getId(), transacao.getData());
+    }
+
+    // a consulta faz o flush antes: enxerga a transacao recem-persistida ou alterada
+    private BigDecimal somaDoMes(Long idUsuario, Long idCategoria, LocalDate data) {
+        YearMonth mes = YearMonth.from(data);
+        return transacaoRepository.somaDespesasDaCategoria(idUsuario, idCategoria, Meses.inicio(mes), Meses.fim(mes));
     }
 
     private void aplicarDados(Transacao destino, TransacaoRequestDTO origem) {

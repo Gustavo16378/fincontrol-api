@@ -1,7 +1,12 @@
 package br.unitins.tp2.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
+import br.unitins.tp2.model.TipoTransacao;
 import br.unitins.tp2.model.Transacao;
 import io.quarkus.hibernate.orm.panache.PanacheQuery;
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
@@ -48,5 +53,37 @@ public class TransacaoRepository implements PanacheRepository<Transacao> {
                 .createQuery("select max(t.data) from Transacao t where t.usuario.id = :idUsuario", LocalDate.class)
                 .setParameter("idUsuario", idUsuario)
                 .getSingleResult();
+    }
+
+    // soma das despesas de uma categoria entre as datas (inclusive); zero se nao houver
+    public BigDecimal somaDespesasDaCategoria(Long idUsuario, Long idCategoria, LocalDate inicio, LocalDate fim) {
+        BigDecimal soma = getEntityManager()
+                .createQuery("select sum(t.valor) from Transacao t where t.usuario.id = :u and t.categoria.id = :c "
+                        + "and t.tipo = :tipo and t.data between :inicio and :fim", BigDecimal.class)
+                .setParameter("u", idUsuario).setParameter("c", idCategoria)
+                .setParameter("tipo", TipoTransacao.DESPESA)
+                .setParameter("inicio", inicio).setParameter("fim", fim)
+                .getSingleResult();
+        return soma == null ? BigDecimal.ZERO : soma;
+    }
+
+    // soma das despesas de cada categoria entre as datas (inclusive): id da categoria -> total
+    public Map<Long, BigDecimal> somaDespesasPorCategoria(Long idUsuario, LocalDate inicio, LocalDate fim) {
+        List<Object[]> linhas = getEntityManager()
+                .createQuery("select t.categoria.id, sum(t.valor) from Transacao t where t.usuario.id = :u "
+                        + "and t.tipo = :tipo and t.data between :inicio and :fim group by t.categoria.id",
+                        Object[].class)
+                .setParameter("u", idUsuario).setParameter("tipo", TipoTransacao.DESPESA)
+                .setParameter("inicio", inicio).setParameter("fim", fim)
+                .getResultList();
+        Map<Long, BigDecimal> somas = new HashMap<>();
+        for (Object[] linha : linhas)
+            somas.put((Long) linha[0], (BigDecimal) linha[1]);
+        return somas;
+    }
+
+    // quantas transacoes o usuario tem com data entre as datas (limite do plano, RN17)
+    public long countByUsuarioEntre(Long idUsuario, LocalDate inicio, LocalDate fim) {
+        return count("usuario.id = ?1 and data between ?2 and ?3", idUsuario, inicio, fim);
     }
 }
