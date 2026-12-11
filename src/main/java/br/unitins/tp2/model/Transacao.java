@@ -35,6 +35,19 @@ public class Transacao extends DefaultEntity {
     @JoinColumn(name = "categoria_id", nullable = false)
     private Categoria categoria;
 
+    // recorrencia que gerou esta transacao; nula nas lancadas a mao (ou se a recorrencia foi excluida)
+    @ManyToOne
+    @JoinColumn(name = "recorrencia_id")
+    private Recorrencia recorrencia;
+
+    public Recorrencia getRecorrencia() {
+        return recorrencia;
+    }
+
+    public void setRecorrencia(Recorrencia recorrencia) {
+        this.recorrencia = recorrencia;
+    }
+
     public Usuario getUsuario() {
         return usuario;
     }

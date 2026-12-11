@@ -13,6 +13,8 @@ public record TransacaoResponseDTO(
     LocalDate data,
     TipoTransacao tipo,
     EscopoTransacao escopo,
-    CategoriaResponseDTO categoria
+    CategoriaResponseDTO categoria,
+    // recorrencia que gerou a transacao; null nas lancadas a mao
+    Long idRecorrencia
 ) {
 }

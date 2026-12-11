@@ -113,4 +113,13 @@ public class TransacaoRepository implements PanacheRepository<Transacao> {
         return find("usuario.id = ?1 and data between ?2 and ?3 order by data desc, id desc", idUsuario, inicio, fim)
                 .page(0, quantidade).list();
     }
+
+    // a recorrencia excluida deixa as transacoes que gerou, so sem o vinculo
+    public int desvincularRecorrencia(Long idRecorrencia) {
+        return update("recorrencia = null where recorrencia.id = ?1", idRecorrencia);
+    }
+
+    public long countByCategoria(Long idCategoria) {
+        return count("categoria.id", idCategoria);
+    }
 }

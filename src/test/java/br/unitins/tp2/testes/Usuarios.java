@@ -14,6 +14,11 @@ public final class Usuarios {
     public static final String JOAO_SUB = "0f1c2a3b-0000-4000-8000-000000000002";
     public static final long JOAO_ID = 2;
 
+    // Bruno: USER no Empreendedor mensal (id 5), sem dados operacionais no seed
+    public static final String BRUNO = "bruno@email.com";
+    public static final String BRUNO_SUB = "0f1c2a3b-0000-4000-8000-000000000005";
+    public static final long BRUNO_ID = 5;
+
     // Diego: USER no plano Gratuito (id 7), mostra os bloqueios por plano (RN17)
     public static final String DIEGO = "diego@email.com";
     public static final String DIEGO_SUB = "0f1c2a3b-0000-4000-8000-000000000007";

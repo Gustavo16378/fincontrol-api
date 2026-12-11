@@ -9,6 +9,7 @@ import br.unitins.tp2.model.Categoria;
 import br.unitins.tp2.model.TipoTransacao;
 import br.unitins.tp2.repository.CategoriaRepository;
 import br.unitins.tp2.repository.MetaRepository;
+import br.unitins.tp2.repository.RecorrenciaRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -18,6 +19,9 @@ public class CategoriaServiceImpl implements CategoriaService {
 
     @Inject
     MetaRepository metaRepository;
+
+    @Inject
+    RecorrenciaRepository recorrenciaRepository;
 
     @Inject
     CategoriaRepository categoriaRepository;
@@ -48,6 +52,9 @@ public class CategoriaServiceImpl implements CategoriaService {
     @Transactional
     public void delete(long id) {
         Categoria categoria = buscarCategoriaOuFalhar(id);
+        if (recorrenciaRepository.countByCategoria(categoria.getId()) > 0)
+            throw ValidationException.of("id", "Esta categoria é usada por recorrências: altere ou exclua as "
+                    + "recorrências antes.");
         // as metas da categoria saem junto (meta sem categoria nao faz sentido)
         metaRepository.deleteByCategoria(categoria.getId());
         categoriaRepository.delete(categoria);

@@ -16,6 +16,7 @@ public final class TransacaoResponseMapper {
                 transacao.getData(),
                 transacao.getTipo(),
                 transacao.getEscopo(),
-                CategoriaResponseMapper.toResponse(transacao.getCategoria()));
+                CategoriaResponseMapper.toResponse(transacao.getCategoria()),
+                transacao.getRecorrencia() == null ? null : transacao.getRecorrencia().getId());
     }
 }
