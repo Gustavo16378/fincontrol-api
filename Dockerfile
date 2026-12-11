@@ -1,12 +1,11 @@
 # Imagem da API para deploy em nuvem (Render): compila dentro do container, sem depender do target/ local.
 # Uso local: docker build -t fincontrol-api . && docker run --env-file .env -p 8080:8080 fincontrol-api
-FROM eclipse-temurin:25-jdk AS build
+FROM maven:3.10-eclipse-temurin-25 AS build
 WORKDIR /app
-COPY .mvn/ .mvn/
-COPY mvnw pom.xml ./
-RUN chmod +x mvnw && ./mvnw -q -B dependency:go-offline
+COPY pom.xml ./
+RUN mvn -q -B dependency:go-offline
 COPY src/ src/
-RUN ./mvnw -q -B package -DskipTests
+RUN mvn -q -B package -DskipTests
 
 FROM eclipse-temurin:25-jre
 WORKDIR /deployments
