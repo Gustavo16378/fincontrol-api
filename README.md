@@ -289,5 +289,8 @@ mailer simulado: **o Docker precisa estar rodando** para o `./mvnw test` (o Rabb
 - Primeira subida da API com `DB_GENERATION=drop-and-create` e `DB_LOAD_SCRIPT=referencia.sql,import.sql` para criar o
   banco com os dados de demonstração; depois troque para `none` e `no-file`, senão cada reinício apaga o banco.
 - Sem servidor de e-mail na nuvem: `QUARKUS_MAILER_MOCK=true` (as notificações continuam aparecendo no sino).
-- O plano Free do Render dorme depois de 15 minutos sem acesso e leva cerca de 1 minuto para acordar: abra o sistema
-  um pouco antes de usar.
+- O plano Free do Render dorme depois de 15 minutos sem acesso e leva cerca de 1 minuto para acordar. O
+  `deploy/keepalive/worker.js` (Cloudflare Worker com cron `*/10 * * * *`) pinga a API e o Keycloak das 07h às 23h
+  de Brasília até a data da variável `ATE`. A janela existe porque as 750 horas gratuitas do mês valem para o
+  workspace inteiro do Render: dois serviços acordados 24 horas por dia gastariam tudo. Abrir a URL do worker acorda os
+  dois na hora.
